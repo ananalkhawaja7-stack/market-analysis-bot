@@ -1,0 +1,89 @@
+import os
+import requests
+import google.generativeai as genai
+from telegram import Update
+from telegram.ext import Application, CommandHandler
+from datetime import datetime
+
+BOT_TOKEN = os.getenv("8771257207:AAEQLysxAeM4Zd0OptMMaNL8TfO0ddrU0F4")
+GNEWS_API_KEY = os.getenv("2a8e8c21bcb74cffb5db9b7054485bea")
+GEMINI_API_KEY = os.getenv("AIzaSyAA7Sk7vj4tbCcLwpwvVfFK0Nb7zqgzIng")
+
+genai.configure(api_key=GEMINI_API_KEY)
+model = genai.GenerativeModel('gemini-1.5-flash')
+
+ASSETS = {
+    "الذهب": "XAU/USD",
+    "الفضة": "XAG/USD",
+    "ناسداك": "IXIC",
+    "داو جونز": "DJI",
+    "النفط": "WTI",
+}
+
+def fetch_financial_news(asset_name, symbol):
+    url = f"https://gnews.io/api/v4/search?q={asset_name}+{symbol}+stocks&lang=en&max=2&token={GNEWS_API_KEY}"
+    try:
+        response = requests.get(url, timeout=15)
+        data = response.json()
+        if "articles" not in data or not data["articles"]:
+            return None
+        articles = []
+        for article in data["articles"][:2]:
+            articles.append({
+                "title": article["title"],
+                "description": article.get("description", ""),
+                "source": article["source"]["name"],
+                "time": article["publishedAt"],
+                "url": article["url"]
+            })
+        return articles
+    except Exception as e:
+        print(f"Error fetching {asset_name}: {e}")
+        return None
+
+def analyze_with_gemini(asset_name, news_articles):
+    if not news_articles:
+        return f"لا توجد أخبار حديثة لتحليل {asset_name}."
+    news_text = ""
+    for idx, article in enumerate(news_articles, 1):
+        news_text += f"الخبر {idx}:\nالعنوان: {article['title']}\nالوصف: {article['description']}\nالمصدر: {article['source']}\n\n"
+    prompt = f"""
+    أنت محلل أسواق مالية محترف. قم بتحليل الأخبار التالية المتعلقة بـ {asset_name}.
+    بناءً على هذه الأخبار، أجب في سطرين فقط كحد أقصى:
+    1. المشاعر العامة: إيجابي، سلبي، أو محايد.
+    2. التوصية المختصرة: شراء، بيع، أو انتظار.
+
+    الأخبار:
+    {news_text}
+    """
+    try:
+        response = model.generate_content(prompt)
+        return response.text.strip()
+    except Exception as e:
+        print(f"Gemini error {asset_name}: {e}")
+        return "⚠️ تعذر تحليل الأخبار حالياً."
+
+async def news(update: Update, context):
+    await update.message.reply_text("📊 جارٍ جلب وتحليل آخر أخبار الأسواق... ⏳")
+    result = f"📰 **تحليل الأسواق المالية**\n🕐 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+    for name, symbol in ASSETS.items():
+        result += f"🔹 **{name}** ({symbol})\n"
+        articles = fetch_financial_news(name, symbol)
+        if articles:
+            for article in articles:
+                result += f"└ 📌 {article['title'][:80]}...\n"
+            analysis = analyze_with_gemini(name, articles)
+            result += f"└ 🧠 **تحليل Gemini**: {analysis}\n"
+        else:
+            result += "└ ⚠️ لا توجد أخبار حديثة.\n"
+        result += "\n"
+    await update.message.reply_text(result, parse_mode="Markdown")
+
+def main():
+    app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("news", news))
+    print("✅ البوت شغال...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()

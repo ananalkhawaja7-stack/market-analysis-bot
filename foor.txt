@@ -1,0 +1,12 @@
+# بوت تحليل الأسواق المالية
+
+بوت تليجرام يحلل أخبار الذهب، الفضة، ناسداك، داو جونز، النفط باستخدام GNews API و Gemini AI.
+
+## الأوامر
+- `/news` - جلب وتحليل آخر الأخبار
+
+## التشغيل
+ضع المفاتيح التالية في Environment Variables:
+- `8771257207:AAEQLysxAeM4Zd0OptMMaNL8TfO0ddrU0F4`
+- `2a8e8c21bcb74cffb5db9b7054485bea`
+- `AIzaSyAA7Sk7vj4tbCcLwpwvVfFK0Nb7zqgzIng`
